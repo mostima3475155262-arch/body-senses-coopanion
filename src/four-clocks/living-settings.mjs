@@ -1,7 +1,7 @@
 // Mutable per-owner living settings. Production storage must live outside the pinned program bundle.
 export const DEFAULT_MEAL_TIMES=Object.freeze({breakfast:'09:00',lunch:'12:00',dinner:'18:00'})
 export const DEFAULT_ENVIRONMENT='可以边干活、聊天或做别的事边吃饭，不要求停止手头的事情，也不要求一次吃完。想吃、想喝时可以自己决定。'
-export const MEAL_COMMUNICATION='想不想吃、想吃什么，可以结合自己的心情、刚做过的事和眼前的食物来决定。如果这顿不想吃饭，要用自己的话告诉用户；理由知道就说，不知道也不用编。不想吃的表达不算已经吃过。'
+export const MEAL_COMMUNICATION='想不想吃、想吃什么，可以结合自己的心情、刚做过的事和眼前的食物来决定。明确决定这顿不吃时，请主动跟主人说一声，说明是哪一顿。已经说过就不重复，稍后再吃不用特意通知。理由不知道就不用编。不想吃的表达不算已经吃过。'
 const clone=v=>structuredClone(v)
 function fields(v,allowed) {
   if(!v||typeof v!=='object'||Array.isArray(v))throw Error('object_required')

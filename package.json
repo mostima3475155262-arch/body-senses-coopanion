@@ -1,7 +1,7 @@
 {
   "name": "cortico-world-body",
-  "version": "0.5.0-beta.3",
-  "description": "Independent meal, snack, beverage and water clocks with editable same-page settings",
+  "version": "0.5.0-beta.8",
+  "description": "Coopanion 身体扩展 · 饥渴、嗅觉与味觉，独立记录正餐、零食、饮料和白水",
   "type": "module",
   "main": "./src/index.ts",
   "exports": {
@@ -37,7 +37,7 @@
     "locales": {
       "zh": {
         "displayName": "身体",
-        "description": "吃饭、零食、饮料、喝水四条计时；三餐和超时提醒可调，保留逐口与感官描述。"
+        "description": "根据吃喝记录感受饥渴，闻香、品尝并记录分餐。原版 0.2.30 的伙伴工具与主动提醒受限，首次使用需建档。"
       },
       "en": {
         "displayName": "Body",
@@ -49,9 +49,13 @@
     "setup": "node setup.mjs",
     "build:webui": "node scripts/build-webui.mjs"
   },
-  "private": true,
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mostima3475155262-arch/body-senses-coopanion.git"
+  },
+  "license": "SEE LICENSE IN LICENSE",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   }
 }

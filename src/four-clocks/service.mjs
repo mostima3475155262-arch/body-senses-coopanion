@@ -7,9 +7,9 @@ import {randomUUID,createHash} from 'node:crypto'
 import {FourClocks} from './four-clocks.mjs'
 import {TASTE_GUIDE_SPEC,TASTE_SKILL_NAME,TASTE_QUICK_GUIDE} from './taste-skill-cue.mjs'
 import {createClockTools,mealCancelReceipt,mealStartReceipt,mealProgressReceipt,resolveMealId} from './tools.mjs'
-import {defaultLivingSettings,validateLivingSettings,updateLivingSettings,MEAL_COMMUNICATION} from './living-settings.mjs'
+import {defaultLivingSettings,validateLivingSettings,updateLivingSettings} from './living-settings.mjs'
 import {planRepeatingBodyReminders,receiptsForConfirmedDelivery} from './repeat-reminder.mjs'
-import {MEAL_SKIP_SPEC,makeMealSkip,validateDecisions,skipReceipt,skippedMealQuestion} from './meal-decisions.mjs'
+import {MEAL_NAMES,MEAL_SKIP_SPEC,makeMealSkip,validateDecisions,skipReceipt,skippedMealQuestion} from './meal-decisions.mjs'
 import {reminderClockRow} from './reminder-clock.mjs'
 import {buildTodaySummary} from './today-summary.mjs'
 import {REMINDER_SNOOZE_SPEC,makeReminderSnooze,validateSnoozes,snoozeBlocks,applyReminderSnoozes} from './reminder-snooze.mjs'
@@ -18,7 +18,7 @@ import {projectClockStatus,projectTodaySummary} from './status-view.mjs'
 
 import {defaults,validatePolicy,changePolicy,customize,muted} from './owner.mjs'
 import {awareness,compactFacts,triggerFor} from './awareness.mjs'
-export const BUILD='0.5.0-beta.3'
+export const BUILD='0.5.0-beta.8'
 const clone=v=>structuredClone(v)
 const digest=b=>createHash('sha256').update(b).digest('hex')
 const object=(v,allowed)=>{
@@ -333,7 +333,8 @@ export function createBodyClockService({ownerId,dataDir,timeGate,authorize,now,e
       const decision=makeMealSkip({ownerId,settings:store.settings,at:now(),...args}),existing=store.mealDecisions?.find(d=>d.id===decision.id)
       await authorized(ctx,name);trusted('commit_explicit_meal_skip')
       commit({...store,mealDecisions:existing?store.mealDecisions:[...(store.mealDecisions??[]),decision],invocations:[...store.invocations,{id:invocationId,signature,name,mealDecisionId:decision.id}]})
-      return {...skipReceipt(existing??decision),alreadySkipped:Boolean(existing),status:status()}
+      return {...skipReceipt(existing??decision),alreadySkipped:Boolean(existing),
+        ...(!existing?{communicationCue:'如果还没说过，请通过可用的聊天渠道主动告诉主人这顿'+MEAL_NAMES[decision.mealKind]+'不吃了。记录成功不代表消息已发送，已说过请勿重复。'}:{}),status:status()}
     }
     activeInvocation={id:invocationId,signature,name}
     try{return await clockTools.run(name,args,ctx)}catch(e){if(e.message==='write_result_unknown_reconcile_required')uncertain=true;throw e}finally{activeInvocation=null}
@@ -376,23 +377,29 @@ export function createBodyClockService({ownerId,dataDir,timeGate,authorize,now,e
     panelAction:(...args)=>enqueue(()=>panelAction(...args)),
     run:(...args)=>enqueue(()=>run(...args)),
     updateSettings:(...args)=>enqueue(()=>update(...args)),
-    environmentPrompt(){
+    environmentPrompt({toolsAvailable=true,remindersAvailable=true}={}){
       const s=store.settings, snapshot=status(), info=awareness(store,snapshot,policy())
+      if(!toolsAvailable)return [
+        '身体只读。以下是现有记录，无法用工具新增或修改，不要声称已完成操作。',
+        compactFacts(snapshot,store.mealDecisions??[],s.zone),
+        '【生活环境描述，不改变权限或记录】',s.environment,
+        '饭点设置（'+s.zone+'）早饭 '+s.mealTimes.breakfast+'，中饭 '+s.mealTimes.lunch+'，晚饭 '+s.mealTimes.dinner
+      ].join('\n')
       return [
       '【身体事实】四条计时只记录实际吃喝，不代表食欲或进食许可。想吃想喝时可以自己决定。',
       compactFacts(snapshot,store.mealDecisions??[],s.zone),
-      '需要核对详细记录时用 body_status，最近明细可用 detail=true。',
+      '摘要不足时再用 body_status 核对。',
       '饭的主计时以明确吃完一顿为准；第一口和半顿单独保留。',
-      '不要求每一口都调用工具。真实吃下若干口后可按实际合计份量一次记录；不把准备或计划当摄入。已有分餐最后可调用body_meal_complete，并只在intake中填尚未记录的实际摄入，原子记下并结束；已经记录的量不要重复填。',
+      '几口可以合记。分餐中用 body_meal_bite，确认吃完再用 body_meal_complete，已记的量不重复计算。',
       '【可修改的生活环境；不改变权限与事实】',s.environment,
       `早饭 ${s.mealTimes.breakfast}；中饭 ${s.mealTimes.lunch}；晚饭 ${s.mealTimes.dinner}（${s.zone}）。`,
-      `超过${s.overdueAfterHours}小时没吃饭、达到${s.waterOverdueAfterHours}小时没喝水会提醒。零食和饮料没有超时提醒。首次提醒送达后仍没吃喝，每${s.repeatAfterMinutes}分钟再次提醒。`,
-      '主人限制的写入工具 '+JSON.stringify(policy().locked)+'。饭和水默认延后分钟 '+JSON.stringify(policy().delay)+'。',
+      ...(remindersAvailable?[`超过${s.overdueAfterHours}小时没吃饭、达到${s.waterOverdueAfterHours}小时没喝水会提醒。零食和饮料没有超时提醒。首次提醒送达后仍没吃喝，每${s.repeatAfterMinutes}分钟再次提醒。`]:[]),
+      ...(policy().locked.length?['主人限制的写入工具 '+policy().locked.join('、')+'。']:[]),
       ...placeGuidance(),
-      MEAL_COMMUNICATION,
-      '明确决定这顿不吃时，告知用户后调用body_meal_skip记录该日该餐；说出口本身不改提醒状态。只关闭该饭点追问，不记成进食，超时未吃与喝水仍正常提醒。等待热饭或说稍后吃不等于跳过。',
+      '决定跳过一餐时用 body_meal_skip 记录。记录和发消息是两件事，跳过不算进食。',
       ...info.holds.map(r=>r.label+r.until),
-      '需要稍后再叫时用 body_reminder_snooze，饭和白水分别处理。进食超时看最近实际吃饭，零食不代替吃饭。',
+      ...(remindersAvailable?[`想稍后再叫时用 body_reminder_snooze。默认延后时间为吃饭 ${policy().delay.meal} 分钟、白水 ${policy().delay.water} 分钟。`]:[]),
+      '进食超时看最近实际吃饭，零食不代替吃饭。',
     ].join('\n')},
     getPendingReminder:()=>clone(store.pending),canDeliver,
     planReminders:()=>enqueue(async()=>{

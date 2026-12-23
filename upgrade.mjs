@@ -44,9 +44,9 @@ if(fs.existsSync(path.join(controlDir,'clock-check.json')))throw Error('clock_bu
 const before=tree(root)
 const oldFiles=tree(source)
 const from=computeProgramDigest(source),to=computeProgramDigest(target)
-if(!['de8230f618c1da4166ae7a2574a9e9773f4f6584dbbed2d7f411c96dfb2385a1','42e9bef5a7dbc3bc3733be0111861a001bb1a86d62dbe972b4c53e137332565d','4c7b17fdaa8a8c9cdc4820b5b51a10af4256811c4efbbaff74dac1bf57f96ce0',
+if(!['4fc09274fe6a240fe4d52c62e0efb50ebc69d7a843ce59dc7d2e0e23bc65fd21','f41578fb79d27328f8aabe4b225593cdd8cc7452323bf4f9191b955cffaefd2e','173beb9d916c9592b3d3127d1d28f8a28973760c1468b969fadb5b13f1e6c46c','1b733056f05f9d19736bf1260cbfd796cfcd5e213c5e6b654f66158da0b3004c','d87e99de629b8852158837a4b21c637921dc75db5850c443d566109d9ebda41a','de8230f618c1da4166ae7a2574a9e9773f4f6584dbbed2d7f411c96dfb2385a1','42e9bef5a7dbc3bc3733be0111861a001bb1a86d62dbe972b4c53e137332565d','4c7b17fdaa8a8c9cdc4820b5b51a10af4256811c4efbbaff74dac1bf57f96ce0',
       '49f98114ff1f3723662aa1a81ef17d78aeb748eed9ff9acf227e4eb9cec5a926'].includes(from))
-  throw Error('仅支持直接新建档案的 0.5.0-beta.2 或已核对的通用版 0.4.0-beta.2 或直接新建档案的 0.5.0-beta.1。请提供原始插件目录，不要用私人版或新包代替。')
+  throw Error('仅支持直接新建档案的 0.5.0-beta.7、0.5.0-beta.6、0.5.0-beta.5、0.5.0-beta.4、0.5.0-beta.3、0.5.0-beta.2 或已核对的通用版 0.4.0-beta.2 或直接新建档案的 0.5.0-beta.1。请提供原始插件目录，不要用私人版或新包代替。')
 const provider=createLocalClockProvider({ownerId,controlDir,packageDir:source})
 const proof=provider.inspectForUpgrade()
 if(proof.programDigest!==from||proof.lastWallMs>Date.now())throw Error('clock_or_source_mismatch')

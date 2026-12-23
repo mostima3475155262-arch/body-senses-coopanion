@@ -223,16 +223,18 @@ const reviewBox=el('div'),syncNote=el('p'),reviewNote=el('p')
   const preview=el('article'),previewText=el('div');preview.append(el('h2','提醒会这样说'),previewText)
   const actions=el('div',undefined,'bc-actions'),submit=el('button','保存设置','bc-primary'),defaults=el('button','恢复默认设置'),status=el('div','','bc-status')
   submit.type='submit';defaults.type='button';status.setAttribute('role','status');actions.append(submit,defaults)
-  form.append(settings,environment,preview,actions,status);wrap.append(form);root.append(wrap)
+  form.append(settings,environment,actions,status);wrap.append(form,preview);root.append(wrap)
   const showTime=(at,zone)=>{if(!at)return '';try{return new Intl.DateTimeFormat('zh-CN',{timeZone:zone,dateStyle:'medium',timeStyle:'short',hour12:false}).format(new Date(at))}catch{return '时间格式无法读取'}}
 const ownerBox=el('article'),previewInputs={},ownerNote=el('p','','bc-status')
   if(owner)wrap.append(ownerBox)
-  let ownerRev=null,ownerDirty=false
+  const copyNote=el('div','','bc-status')
+  copyNote.setAttribute('role','status')
+  let ownerRev=null,ownerDirty=false,copyDirty=false
   function renderOwner(data){
     if(!owner||!data.owner)return
     const {policy:p,specs,writable}=data.owner
     if(ownerRev===p.revision)return
-    if(ownerDirty){ownerNote.textContent='另一处修改了主人设置，请重新打开面板后再编辑。';return}
+    if(ownerDirty||copyDirty){copyNote.textContent=ownerNote.textContent='另一处修改了主人设置，请重新打开面板后再编辑。';return}
     ownerRev=p.revision
     const titles={status:'查看身体',eat:'记录吃饭或零食',drink:'记录喝水或饮料',meal_start:'开始分餐',meal_bite:'记录分餐入口',meal_complete:'结束分餐',meal_cancel:'放弃剩余分餐',settings_read:'读取设置',settings_update:'修改提醒设置',environment_read:'读取生活环境',environment_update:'修改生活环境',taste_guide:'查看味觉指导',meal_skip:'跳过这顿',reminder_snooze:'延后当前提醒',external:'处理关联小票',island_recall:'处理岛上回忆'}
     const title=n=>titles[n.slice(5)]??n
@@ -246,9 +248,10 @@ const ownerBox=el('article'),previewInputs={},ownerNote=el('p','','bc-status')
     }
     const prefs=el('div'),copy=grid(),delay=grid(),locks=grid(),checks={},minutes={}
     ownerBox.replaceChildren(el('h2','主人设置'),prefs,ownerNote)
-    prefs.append(el('h3','提醒文案'),el('p','留空沿用默认。超时提醒可以用 {时长} 显示已经过去的时间。','bc-muted'),copy,el('h3','默认延后时间'),delay,el('h3','限制鱼的修改权限'),el('p','勾选后禁止鱼调用对应写入操作。读取不受影响，主人仍可操作。若要禁止所有摄入记录，请同时限制分餐和关联小票。'),locks)
+    preview.replaceChildren(el('h2','提醒会这样说'),el('p','直接修改下面五条提醒。留空恢复默认，超时提醒里的 {时长} 会替换成实际间隔。','bc-muted'),copy)
+    prefs.append(el('h3','默认延后时间'),delay,el('h3','限制鱼的修改权限'),el('p','勾选后禁止鱼调用对应写入操作。读取不受影响，主人仍可操作。若要禁止所有摄入记录，请同时限制分餐和关联小票。'),locks)
     for(const [k,t,h] of [['breakfast','早餐','要不要吃早饭？'],['lunch','中餐','要不要吃中饭？'],['dinner','晚餐','要不要吃晚饭？'],['overdue','吃饭超时','已经{时长}没再吃饭了，去吃饭吧。'],['water-overdue','喝水超时','已经{时长}没喝水了，喝点水吧。']]){
-      const i=previewInputs[k]=label(copy,t,el('input'));i.placeholder=h;i.value=p.texts[k]??'';i.maxLength=200
+      const i=previewInputs[k]=label(copy,t,el('input'));i.placeholder=h;i.name='reminder-'+k;i.value=p.texts[k]??'';i.maxLength=200
     }
     const kinds=[['meal','吃饭'],['water','喝水']]
     const enhanced=label(prefs,'加强提醒（仅超时后第一次重复提醒可抢占尚未输出的回复）',el('input'))
@@ -258,15 +261,27 @@ const ownerBox=el('article'),previewInputs={},ownerNote=el('p','','bc-status')
     prefs.addEventListener('input',()=>{ownerDirty=true;updatePreview()})
     const controls=el('div',undefined,'bc-actions')
     const toggle=value=>{for(const i of Object.values(checks))i.checked=value;ownerDirty=true}
-    async function change(patch){
+    const readTexts=()=>values(previewInputs,i=>i.value.trim())
+    copy.addEventListener('input',()=>{copyDirty=true;copyNote.textContent='提醒文案尚未保存。';updatePreview()})
+    const saveCopy=button('保存提醒文案',()=>{
+      if(ownerDirty){copyNote.textContent='下方主人设置也有改动。请用「保存主人设置」一起保存。';return}
+      change({locked:p.locked,delay:p.delay,texts:readTexts()},true)
+    })
+    saveCopy.className='bc-primary'
+    preview.append(saveCopy,copyNote,el('h3','实时预览'),previewText)
+    async function change(patch,onlyCopy=false){
       if(busy)return
-      if(patch.kind&&ownerDirty){ownerNote.textContent='请先保存上方的主人设置。';return}
+      if(patch.kind&&(ownerDirty||copyDirty)){ownerNote.textContent='请先保存上方的主人设置。';return}
       busy=true;ownerBox.inert=true
       try{
-        await owner({policy:{revision:p.revision,...patch}})
-        ownerDirty=false;ownerNote.textContent='主人设置已更新。'
-      }catch(e){ownerNote.textContent='操作未完成，请核对分钟数及设置版本。'+e.message}
-      finally{busy=false;ownerBox.inert=false;await refresh()}
+        preview.inert=true
+        const result=await owner({policy:{revision:p.revision,...patch}})
+        if(result?.ok===false)throw Error(result.error||'保存失败')
+        if(onlyCopy||copyDirty)copyNote.textContent='提醒文案已保存。'
+        ownerDirty=false;copyDirty=false;ownerNote.textContent='主人设置已更新。'
+      }catch(e){ownerNote.textContent='操作未完成，请核对分钟数及设置版本。'+e.message
+        if(onlyCopy||copyDirty)copyNote.textContent='文案未保存，请检查输入或重新打开面板。'+e.message}
+      finally{busy=false;ownerBox.inert=false;preview.inert=false;await refresh()}
     }
     const values=(obj,fn)=>Object.fromEntries(Object.entries(obj).map(([k,i])=>[k,fn(i)]))
     controls.append(button('全部禁止',()=>toggle(true)),button('全部允许',()=>toggle(false)),button('保存主人设置',()=>change({enhanced:enhanced.checked,locked:writable.filter(n=>checks[n].checked),texts:values(previewInputs,i=>i.value.trim()),delay:values(minutes,i=>Number(i.value))})))
@@ -428,7 +443,10 @@ const ownerBox=el('article'),previewInputs={},ownerNote=el('p','','bc-status')
   function fill(s){for(const k of ['breakfast','lunch','dinner'])fields[k].value=s.mealTimes[k];for(const k of ['zone','overdueAfterHours','waterOverdueAfterHours','repeatAfterMinutes'])fields[k].value=s[k];env.value=s.environment;updatePreview()}
   function updatePreview(){previewText.replaceChildren();
     if(previewInputs.breakfast){
-      for(const i of Object.values(previewInputs))previewText.append(el('div',(i.value.trim()||i.placeholder).replaceAll('{时长}','…')))
+      for(const [key,i] of Object.entries(previewInputs)){
+        const text=i.value.trim()||i.placeholder
+        previewText.append(el('div',key.endsWith('overdue')?text.replaceAll('{时长}','…'):text))
+      }
       previewText.append(el('small','仍没吃／喝时，每 '+fields.repeatAfterMinutes.value+' 分钟再次提醒。'))
       return
     }
