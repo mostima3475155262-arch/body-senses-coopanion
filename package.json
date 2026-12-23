@@ -1,0 +1,57 @@
+{
+  "name": "cortico-world-body",
+  "version": "0.5.0-beta.3",
+  "description": "Independent meal, snack, beverage and water clocks with editable same-page settings",
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "dist",
+    "scripts",
+    "setup.mjs",
+    "PRIVACY.md",
+    "upgrade.mjs",
+    "clock"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "keywords": [
+    "cortico-world",
+    "body",
+    "meal-clock"
+  ],
+  "cortico": {
+    "kind": "world",
+    "api": 6,
+    "displayName": "身体",
+    "webUiClient": "dist/webui-body.js",
+    "webUiStyle": "dist/webui.css",
+    "tags": [
+      "body",
+      "companion"
+    ],
+    "locales": {
+      "zh": {
+        "displayName": "身体",
+        "description": "吃饭、零食、饮料、喝水四条计时；三餐和超时提醒可调，保留逐口与感官描述。"
+      },
+      "en": {
+        "displayName": "Body",
+        "description": "Four independent intake clocks with editable reminders and sensory descriptions."
+      }
+    }
+  },
+  "scripts": {
+    "setup": "node setup.mjs",
+    "build:webui": "node scripts/build-webui.mjs"
+  },
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mostima3475155262-arch/body-senses-coopanion.git"
+  }
+}
